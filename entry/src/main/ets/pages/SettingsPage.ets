@@ -7,6 +7,7 @@ import { COLOR_INK, COLOR_INK_MUTED, COLOR_LINE, COLOR_MOSS, COLOR_OCHRE,
   COLOR_PAPER, COLOR_RUST, easeOut } from '../components/DesignTokens';
 import { NotificationService } from '../system/NotificationService';
 
+@Entry
 @ComponentV2
 struct SettingsPage {
   @Local state: AppState = AppStateStore.shared;
@@ -26,8 +27,9 @@ struct SettingsPage {
   }
 
   build() {
-    PaperSurface() {
-      Column() {
+    Stack() {
+      PaperSurface() {
+        Column() {
         Row() {
           Column() {
             Text('设置')
@@ -51,7 +53,7 @@ struct SettingsPage {
             })
         }
         .width('100%')
-        .alignItems(VerticalAlign.Start)
+        .alignItems(VerticalAlign.Top)
 
         Divider().color(COLOR_LINE).strokeWidth(1).margin({ top: 20, bottom: 18 })
 
@@ -189,6 +191,7 @@ struct SettingsPage {
       .height('100%')
       .padding({ left: 26, right: 26, top: 46, bottom: 26 })
       .backgroundColor(COLOR_PAPER)
+      }
     }
   }
 }

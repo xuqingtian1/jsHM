@@ -2,7 +2,11 @@ import { COLOR_PAPER, COLOR_PAPER_DEEP } from './DesignTokens';
 
 @ComponentV2
 export struct PaperSurface {
-  @BuilderParam content: () => void = (): void => {};
+  @BuilderParam content: () => void = this.emptyContent;
+
+  @Builder
+  emptyContent(): void {
+  }
 
   build() {
     Stack() {

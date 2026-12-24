@@ -41,8 +41,15 @@ export interface AgentPlan {
   offline: boolean;
 }
 
+export interface TemplateSpec {
+  id: string;
+  name: string;
+  reason: string;
+  group: ItemGroup;
+}
+
 export interface SceneTemplate {
   place: string;
-  items: Array<{ id: string; name: string; reason: string; group: ItemGroup }>;
+  items: TemplateSpec[];
   dropIds: string[];
 }

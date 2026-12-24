@@ -16,7 +16,7 @@
         }
       }
     ],
-    "buildSet": []
+    "buildModeSet": []
   },
   "modules": [
     {

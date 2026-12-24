@@ -1,43 +1,51 @@
-import { ChecklistItem, IntentResult, SceneTemplate } from './DataTypes';
+import { ChecklistItem, IntentResult, SceneTemplate, TemplateSpec } from './DataTypes';
 
 export const DORM_LAT: number = 34.2460;
 export const DORM_LON: number = 108.9420;
 export const DORM_RADIUS_M: number = 120;
 
 export function defaultItems(): ChecklistItem[] {
-  return [
-    new ChecklistItem('key', '钥匙', '出门就锁门', 'must'),
-    new ChecklistItem('card', '学生卡', '教学楼要刷', 'must'),
-    new ChecklistItem('umb', '伞', '今天有雨', 'must'),
-    new ChecklistItem('log', '实验记录本', '只在有实验课时带', 'maybe')
-  ];
+  const list: ChecklistItem[] = [];
+  list.push(new ChecklistItem('key', '钥匙', '出门就锁门', 'must'));
+  list.push(new ChecklistItem('card', '学生卡', '教学楼要刷', 'must'));
+  list.push(new ChecklistItem('umb', '伞', '今天有雨', 'must'));
+  list.push(new ChecklistItem('log', '实验记录本', '只在有实验课时带', 'maybe'));
+  return list;
 }
 
 export function placeTemplates(): SceneTemplate[] {
-  return [
-    {
-      place: '实验楼',
-      items: [
-        { id: 'badge', name: '工牌', reason: '实验楼要刷', group: 'must' },
-        { id: 'log', name: '实验记录本', reason: '实验课要用', group: 'must' }
-      ],
-      dropIds: []
-    },
-    {
-      place: '教学楼',
-      items: [
-        { id: 'book', name: '课本', reason: '第一节课要用', group: 'must' }
-      ],
-      dropIds: ['badge']
-    },
-    {
-      place: '食堂',
-      items: [
-        { id: 'card', name: '学生卡', reason: '食堂要刷', group: 'must' }
-      ],
-      dropIds: []
-    }
-  ];
+  const result: SceneTemplate[] = [];
+
+  const lab: SceneTemplate = {
+    place: '实验楼',
+    items: [],
+    dropIds: []
+  };
+  const labBadge: TemplateSpec = { id: 'badge', name: '工牌', reason: '实验楼要刷', group: 'must' };
+  const labLog: TemplateSpec = { id: 'log', name: '实验记录本', reason: '实验课要用', group: 'must' };
+  lab.items.push(labBadge);
+  lab.items.push(labLog);
+  result.push(lab);
+
+  const teach: SceneTemplate = {
+    place: '教学楼',
+    items: [],
+    dropIds: ['badge']
+  };
+  const teachBook: TemplateSpec = { id: 'book', name: '课本', reason: '第一节课要用', group: 'must' };
+  teach.items.push(teachBook);
+  result.push(teach);
+
+  const canteen: SceneTemplate = {
+    place: '食堂',
+    items: [],
+    dropIds: []
+  };
+  const canteenCard: TemplateSpec = { id: 'card', name: '学生卡', reason: '食堂要刷', group: 'must' };
+  canteen.items.push(canteenCard);
+  result.push(canteen);
+
+  return result;
 }
 
 export function localParseIntent(query: string): IntentResult {

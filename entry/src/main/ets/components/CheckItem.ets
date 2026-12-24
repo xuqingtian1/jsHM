@@ -20,7 +20,7 @@ export struct CheckItem {
           .vertical(true)
           .strokeWidth(1)
           .color(COLOR_LINE)
-          .layoutWeight(1)
+          .height(48)
           .margin({ top: 3 })
       }
       .width(26)

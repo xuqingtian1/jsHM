@@ -202,8 +202,9 @@ struct Index {
   }
 
   build() {
-    PaperSurface() {
-      Stack() {
+    Stack() {
+      PaperSurface() {
+        Stack() {
         Column() {
           Row() {
             Text(this.clock)
@@ -227,7 +228,7 @@ struct Index {
             })
           }
           .width('100%')
-          .alignItems(VerticalAlign.Start)
+          .alignItems(VerticalAlign.Top)
 
           Row() {
             Path()
@@ -381,7 +382,7 @@ struct Index {
             .fontSize(12)
             .fontColor(COLOR_INK)
             .backgroundColor(COLOR_PAPER_DEEP)
-            .border({ width: { top: 2 }, color: COLOR_RUST, left: 1, right: 1, bottom: 1 })
+            .border({ width: { top: 2, left: 1, right: 1, bottom: 1 }, color: COLOR_RUST })
             .padding({ left: 14, right: 14, top: 10, bottom: 10 })
             .margin({ top: 52 })
             .alignSelf(ItemAlign.Start)
@@ -398,6 +399,7 @@ struct Index {
           .onClick((): void => {
             this.showSheet = false;
           })
+        }
         }
       }
     }
