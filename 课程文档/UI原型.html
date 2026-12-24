@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>带没带 · 界面原型</title>
+<style>
+  :root {
+    --paper: #F3F0E9;
+    --paper-deep: #EAE5DA;
+    --ink: #1D1B18;
+    --ink-muted: #6B655C;
+    --line: #D8D2C6;
+    --rust: #C2542D;
+    --moss: #4A6B57;
+    --ochre: #B98B3E;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    background: #E6E0D4;
+    color: var(--ink);
+    font-family: "HarmonyOS Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    align-items: flex-start;
+    gap: 5vw;
+    padding: 44px 5vw 60px 4vw;
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; opacity: .35;
+    background-image: radial-gradient(rgba(29,27,24,.10) .5px, transparent .5px), radial-gradient(rgba(29,27,24,.06) .5px, transparent .5px);
+    background-size: 7px 7px, 11px 11px;
+    background-position: 0 0, 3px 4px;
+  }
+  /* 左侧批注栏：窄、左对齐、不居中 */
+  .notes { width: 236px; flex: 0 0 236px; position: relative; z-index: 1; padding-top: 6px; }
+  .notes .kicker { font-size: 11px; color: var(--ink-muted); letter-spacing: .12em; }
+  .notes h1 { font-size: 30px; font-weight: 700; letter-spacing: -.6px; margin: 10px 0 6px; line-height: 1.2; }
+  .notes .sub { font-size: 12px; color: var(--ink-muted); line-height: 1.7; }
+  .notes .rule { width: 34px; height: 2px; background: var(--rust); margin: 24px 0 16px; }
+  .swatches { display: flex; gap: 8px; margin-bottom: 10px; }
+  .sw { width: 30px; height: 30px; border: 1px solid rgba(29,27,24,.14); }
+  .sw-label { font-size: 10px; color: var(--ink-muted); line-height: 1.6; margin-bottom: 22px; }
+  .note-list { list-style: none; font-size: 11px; color: var(--ink-muted); line-height: 2; }
+  .note-list li::before { content: "— "; color: var(--rust); }
+  .card-preview {
+    margin-top: 28px; width: 176px; padding: 14px 14px 12px;
+    background: var(--paper); border: 1px solid #CFC8BA;
+    border-top: 2px solid var(--rust);
+  }
+  .card-preview .cp-title { font-size: 14px; font-weight: 700; }
+  .card-preview .cp-items { font-size: 11px; color: var(--ink-muted); margin-top: 8px; line-height: 1.8; }
+  .card-preview .cp-foot { font-size: 10px; color: var(--rust); margin-top: 10px; }
+  .hint { margin-top: 26px; font-size: 10px; color: var(--ink-muted); line-height: 1.7; max-width: 210px; }
+
+  /* 手机：偏右，不居中 */
+  .phone {
+    position: relative; z-index: 1; flex: 0 0 390px; width: 390px; height: 844px;
+    border: 1px solid #C9C2B4; border-radius: 30px; overflow: hidden;
+    box-shadow: 0 18px 46px rgba(29,27,24,.10), 0 2px 6px rgba(29,27,24,.06);
+    background: linear-gradient(165deg, #F6F3EC 0%, var(--paper) 55%, #EDE8DE 100%);
+  }
+  .phone::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .42;
+    background-image: radial-gradient(rgba(29,27,24,.09) .5px, transparent .5px), radial-gradient(rgba(29,27,24,.05) .5px, transparent .5px);
+    background-size: 6px 6px, 9px 9px;
+    background-position: 0 0, 2px 3px;
+  }
+  .screen { position: relative; height: 100%; display: flex; flex-direction: column; padding: 46px 26px 26px; }
+  .statusbar { position: absolute; top: 15px; left: 26px; right: 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+  .top { display: flex; align-items: flex-start; justify-content: space-between; }
+  .clock { font-size: 34px; font-weight: 700; letter-spacing: -1.2px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+  .dot-btn { border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 2px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--moss); transition: background .2s var(--ease); }
+  .dot.manual { background: var(--ochre); }
+  .dot.offline { background: var(--ink-muted); }
+  .loc-line { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; color: var(--ink-muted); }
+  .loc-line svg { width: 13px; height: 13px; stroke: var(--ink-muted); }
+  .hairline { height: 1px; background: var(--line); margin: 20px 0 18px; }
+  .title-row { display: flex; align-items: baseline; justify-content: space-between; }
+  .title { font-size: 24px; font-weight: 700; letter-spacing: -.5px; }
+  .count { font-size: 11px; color: var(--rust); }
+  .subtitle { font-size: 12px; color: var(--ink-muted); margin-top: 7px; }
+
+  .content { flex: 1; overflow-y: auto; padding-top: 22px; scrollbar-width: none; }
+  .content::-webkit-scrollbar { display: none; }
+  .sec-label { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--ink-muted); margin: 6px 0 14px; }
+  .sec-label::before { content: ""; width: 16px; height: 1px; background: var(--rust); }
+  .sec-label .n { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sec-label.soft::before { background: var(--ochre); }
+  .items { margin-bottom: 22px; }
+  .item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0 11px; transition: margin-left .24s var(--ease); }
+  .item:nth-child(even) { margin-left: 8px; }
+  .rail { width: 26px; flex: 0 0 26px; display: flex; flex-direction: column; align-items: center; }
+  .idx { font-size: 10px; color: var(--ink-muted); font-variant-numeric: tabular-nums; line-height: 20px; }
+  .stem { width: 1px; flex: 1; background: var(--line); margin-top: 3px; }
+  .item:last-child .stem { background: transparent; }
+  .body { flex: 1; min-width: 0; border-bottom: 1px solid var(--line); padding-bottom: 11px; }
+  .item:last-child .body { border-bottom: 0; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .check {
+    width: 18px; height: 18px; flex: 0 0 18px; border: 1.5px solid var(--ink-muted);
+    border-radius: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background .2s var(--ease), border-color .2s var(--ease);
+  }
+  .check svg { width: 12px; height: 12px; stroke: var(--paper); stroke-width: 2; fill: none; opacity: 0; transform: scale(.6); transition: opacity .2s var(--ease), transform .24s var(--ease); }
+  .item.done .check { background: var(--moss); border-color: var(--moss); }
+  .item.done .check svg { opacity: 1; transform: scale(1); }
+  .name { font-size: 17px; font-weight: 600; position: relative; transition: color .2s var(--ease); }
+  .name::after { content: ""; position: absolute; left: 0; right: 0; top: 52%; height: 1px; background: var(--ink-muted); transform: scaleX(0); transform-origin: left; transition: transform .24s var(--ease); }
+  .item.done .name { color: var(--ink-muted); }
+  .item.done .name::after { transform: scaleX(1); }
+  .tag { font-size: 10px; color: var(--rust); margin-left: auto; }
+  .reason { font-size: 12px; color: var(--ink-muted); margin: 6px 0 0 28px; line-height: 1.5; }
+
+  .why { border-top: 1px solid var(--line); padding: 14px 0 8px; }
+  .why-btn { border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-muted); padding: 0; font-family: inherit; }
+  .why-btn svg { width: 12px; height: 12px; stroke: var(--ink-muted); transition: transform .24s var(--ease); }
+  .why.open .why-btn svg { transform: rotate(90deg); }
+  .why-list { max-height: 0; overflow: hidden; transition: max-height .26s var(--ease); }
+  .why.open .why-list { max-height: 160px; }
+  .why-list p { font-size: 11px; color: var(--ink-muted); line-height: 1.9; padding-left: 19px; }
+  .why-list p b { color: var(--ink); font-weight: 600; }
+
+  .bottom { border-top: 1px solid var(--line); padding-top: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .scene-btn { border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 12px; color: var(--ink-muted); padding: 6px 0; display: flex; align-items: center; gap: 6px; }
+  .scene-btn svg { width: 13px; height: 13px; stroke: var(--ink-muted); }
+  .action { border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--rust); padding: 6px 0 6px 12px; }
+  .action span { display: inline-block; transition: transform .2s var(--ease); }
+  .action:hover span { transform: translateX(3px); }
+
+  /* 系统通知：明显区别于应用界面 */
+  .os-toast {
+    position: absolute; top: 42px; left: 12px; right: 12px; z-index: 8;
+    background: rgba(250,248,243,.97); border: 1px solid #D2CBBE; border-top: 2px solid var(--rust);
+    padding: 11px 13px; display: flex; gap: 10px; align-items: flex-start;
+    transform: translateY(-140%); opacity: 0; transition: transform .28s var(--ease), opacity .24s var(--ease);
+  }
+  .os-toast.show { transform: translateY(0); opacity: 1; }
+  .os-toast .t-ico { width: 20px; height: 20px; flex: 0 0 20px; border: 1px solid var(--rust); color: var(--rust); font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .os-toast .t-title { font-size: 13px; font-weight: 700; }
+  .os-toast .t-body { font-size: 11px; color: var(--ink-muted); margin-top: 3px; }
+
+  /* 输入半模态：偏下，不做全屏聊天 */
+  .sheet-mask { position: absolute; inset: 0; z-index: 6; background: rgba(29,27,24,.22); opacity: 0; pointer-events: none; transition: opacity .22s var(--ease); }
+  .sheet-mask.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 7;
+    background: var(--paper); border-top: 2px solid var(--rust); padding: 20px 26px 28px;
+    transform: translateY(105%); transition: transform .26s var(--ease);
+  }
+  .sheet.show { transform: translateY(0); }
+  .sheet .s-label { font-size: 11px; color: var(--ink-muted); }
+  .s-input {
+    width: 100%; margin-top: 12px; border: 0; border-bottom: 1px solid var(--rust);
+    background: var(--paper-deep); padding: 12px 10px; font-size: 15px; color: var(--ink);
+    font-family: inherit; outline: none;
+  }
+  .s-input::placeholder { color: var(--ink-muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip { border: 1px solid var(--line); background: none; cursor: pointer; font-family: inherit; font-size: 11px; color: var(--ink-muted); padding: 6px 9px; transition: border-color .2s var(--ease), color .2s var(--ease); }
+  .chip:hover { border-color: var(--rust); color: var(--rust); }
+  .s-foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 18px; }
+  .s-cancel { border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 12px; color: var(--ink-muted); }
+  .s-go { border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--rust); }
+
+  /* 设置页 */
+  .settings { display: none; }
+  .settings.show { display: block; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .set-row small { font-size: 11px; color: var(--ink-muted); }
+  .seg { display: flex; gap: 10px; }
+  .seg button { border: 1px solid var(--line); background: none; cursor: pointer; font-family: inherit; font-size: 11px; color: var(--ink-muted); padding: 6px 10px; }
+  .seg button.on { border-color: var(--rust); color: var(--rust); }
+  .offline-badge { font-size: 10px; color: var(--ochre); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<aside class="notes">
+  <div class="kicker">鸿蒙 NEXT · 界面原型</div>
+  <h1>带没带</h1>
+  <div class="sub">出门前 3 分钟<br>看一眼，不用折返</div>
+  <div class="rule"></div>
+  <div class="swatches">
+    <div class="sw" style="background:#F3F0E9" title="paper"></div>
+    <div class="sw" style="background:#1D1B18" title="ink"></div>
+    <div class="sw" style="background:#C2542D" title="rust"></div>
+    <div class="sw" style="background:#4A6B57" title="moss"></div>
+    <div class="sw" style="background:#B98B3E" title="ochre"></div>
+  </div>
+  <div class="sw-label">纸白 / 墨黑 / 铁锈红 / 苔绿 / 赭黄</div>
+  <ul class="note-list">
+    <li>不做聊天框</li>
+    <li>不居中，不堆卡片</li>
+    <li>每句不超过 15 字</li>
+    <li>自绘线性图标</li>
+    <li>非线性动效</li>
+  </ul>
+  <div class="card-preview" id="cardPreview">
+    <div class="cp-title" id="cpTitle">还剩 3 样</div>
+    <div class="cp-items" id="cpItems">钥匙<br>工牌<br>伞</div>
+    <div class="cp-foot">服务卡片预览 →</div>
+  </div>
+  <div class="hint">点勾选框、点「说一句」、点右上角状态点进设置页试一遍。原型内为本地模拟，不调用接口。</div>
+</aside>
+
+<main class="phone">
+  <div class="os-toast" id="osToast">
+    <div class="t-ico">!</div>
+    <div><div class="t-title" id="toastTitle">还剩 2 样</div><div class="t-body" id="toastBody">工牌、伞别忘带</div></div>
+  </div>
+
+  <div class="screen" id="homeView">
+    <div class="statusbar"><span>移动</span><span>100%</span></div>
+    <div class="top">
+      <div>
+        <div class="clock" id="clock">09:41</div>
+        <div class="loc-line">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="locText">宿舍 3 栋 · 周四</span>
+        </div>
+      </div>
+      <div class="top-right">
+        <button class="dot-btn" id="toSettings" title="设置"><span class="dot" id="statusDot"></span><span style="font-size:11px;color:var(--ink-muted)">设置</span></button>
+      </div>
+    </div>
+    <div class="hairline"></div>
+    <div class="title-row"><div class="title">出门前 3 分钟</div><div class="count" id="headCount">还剩 3 样</div></div>
+    <div class="subtitle" id="headSub">早八去 3 号教学楼</div>
+
+    <div class="content">
+      <div class="sec-label">必带 <span class="n" id="mustN">3 样</span></div>
+      <div class="items" id="mustList"></div>
+      <div class="sec-label soft">看情况 <span class="n" id="maybeN">1 样</span></div>
+      <div class="items" id="maybeList"></div>
+
+      <div class="why" id="why">
+        <button class="why-btn" id="whyBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <span>为什么这么建议</span>
+        </button>
+        <div class="why-list" id="whyList">
+          <p><b>今日安排</b>：第一节课在 3 号教学楼</p>
+          <p><b>当前位置</b>：宿舍 3 栋，还没出门</p>
+          <p><b>天气</b>：下午有雨</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <button class="scene-btn" id="sceneBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+        <span id="sceneText">我在宿舍</span>
+      </button>
+      <button class="action" id="openSheet">说一句 <span>→</span></button>
+    </div>
+  </div>
+
+  <div class="screen settings" id="settingsView">
+    <div class="statusbar"><span>移动</span><span>100%</span></div>
+    <div class="top">
+      <div>
+        <div class="clock" style="font-size:24px;letter-spacing:-.4px">设置</div>
+        <div class="loc-line"><span>只放用得上的几项</span></div>
+      </div>
+      <div class="top-right"><button class="dot-btn" id="backHome" style="font-size:12px;color:var(--rust)">返回</button></div>
+    </div>
+    <div class="hairline"></div>
+    <div class="sec-label">场景 <span class="n">2 个</span></div>
+    <div class="set-row"><div>宿舍出门<br><small>钥匙、学生卡、伞</small></div><span style="color:var(--rust);font-size:12px">默认</span></div>
+    <div class="set-row"><div>实验楼<br><small>工牌、实验记录本</small></div><span style="font-size:12px;color:var(--ink-muted)">自动补</span></div>
+    <div class="sec-label soft" style="margin-top:22px">位置与提醒</div>
+    <div class="set-row"><div>当前场景<br><small>模拟器可手动切换</small></div>
+      <div class="seg"><button id="setDorm" class="on">我在宿舍</button><button id="setOut">我出门了</button></div>
+    </div>
+    <div class="set-row"><div>位置权限<br><small>拒绝也能手动选地方</small></div><span style="font-size:11px;color:var(--moss)">已允许</span></div>
+    <div class="set-row"><div>通知提醒<br><small>还剩东西才提醒</small></div><span style="font-size:11px;color:var(--moss)">已开启</span></div>
+    <div class="offline-badge" id="offlineBadge">接口未连时显示「离线建议」</div>
+  </div>
+
+  <div class="sheet-mask" id="sheetMask"></div>
+  <div class="sheet" id="sheet">
+    <div class="s-label">说一句行程</div>
+    <input class="s-input" id="sInput" placeholder="比如：下午去实验楼" autocomplete="off">
+    <div class="chips">
+      <button class="chip" data-q="下午去实验楼">下午去实验楼</button>
+      <button class="chip" data-q="今天下雨">今天下雨</button>
+      <button class="chip" data-q="早八去教学楼">早八去教学楼</button>
+    </div>
+    <div class="s-foot"><button class="s-cancel" id="sCancel">算了</button><button class="s-go" id="sGo">改清单 →</button></div>
+  </div>
+</main>
+
+<script>
+  var items = [
+    { id: 'key',  name: '钥匙',   reason: '出门就锁门',   group: 'must',  done: false, isNew: false },
+    { id: 'card', name: '学生卡', reason: '教学楼要刷',   group: 'must',  done: false, isNew: false },
+    { id: 'umb',  name: '伞',     reason: '今天有雨',     group: 'must',  done: false, isNew: false },
+    { id: 'log',  name: '实验记录本', reason: '只在有实验课时带', group: 'maybe', done: false, isNew: false }
+  ];
+  var manualScene = false;
+  var toastTimer = null;
+
+  function esc(s) { return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function renderList(group, el, startIdx) {
+    var subset = items.filter(function(i){ return i.group === group; });
+    el.innerHTML = subset.map(function(it, k){
+      var n = String(startIdx + k + 1).padStart(2, '0');
+      return '<div class="item ' + (it.done ? 'done' : '') + '" data-id="' + it.id + '">' +
+        '<div class="rail"><div class="idx">' + n + '</div><div class="stem"></div></div>' +
+        '<div class="body"><div class="row">' +
+          '<div class="check" data-check="' + it.id + '"><svg viewBox="0 0 16 16" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg></div>' +
+          '<div class="name">' + esc(it.name) + '</div>' +
+          (it.isNew ? '<div class="tag">新增</div>' : '') +
+        '</div><div class="reason">' + esc(it.reason) + '</div></div></div>';
+    }).join('');
+  }
+  function render() {
+    var must = items.filter(function(i){ return i.group === 'must'; });
+    var maybe = items.filter(function(i){ return i.group === 'maybe'; });
+    renderList('must', document.getElementById('mustList'), 0);
+    renderList('maybe', document.getElementById('maybeList'), must.length);
+    document.getElementById('mustN').textContent = must.filter(function(i){return !i.done;}).length + ' 样';
+    document.getElementById('maybeN').textContent = maybe.filter(function(i){return !i.done;}).length + ' 样';
+    var left = items.filter(function(i){ return !i.done; });
+    document.getElementById('headCount').textContent = left.length ? '还剩 ' + left.length + ' 样' : '齐了，走吧';
+    document.getElementById('cpTitle').textContent = left.length ? '还剩 ' + left.length + ' 样' : '齐了，走吧';
+    document.getElementById('cpItems').innerHTML = left.length ? left.slice(0,3).map(function(i){return esc(i.name);}).join('<br>') : '都带上了';
+  }
+  document.getElementById('mustList').addEventListener('click', toggle);
+  document.getElementById('maybeList').addEventListener('click', toggle);
+  function toggle(e) {
+    var t = e.target.closest('[data-check]');
+    if (!t) return;
+    var id = t.getAttribute('data-check');
+    items.forEach(function(i){ if (i.id === id) i.done = !i.done; });
+    render();
+  }
+  document.getElementById('whyBtn').addEventListener('click', function(){
+    document.getElementById('why').classList.toggle('open');
+  });
+  document.getElementById('toSettings').addEventListener('click', function(){
+    document.getElementById('homeView').style.display = 'none';
+    document.getElementById('settingsView').classList.add('show');
+  });
+  document.getElementById('backHome').addEventListener('click', function(){
+    document.getElementById('settingsView').classList.remove('show');
+    document.getElementById('homeView').style.display = 'flex';
+  });
+  function closeSheet() {
+    document.getElementById('sheet').classList.remove('show');
+    document.getElementById('sheetMask').classList.remove('show');
+  }
+  document.getElementById('openSheet').addEventListener('click', function(){
+    document.getElementById('sheet').classList.add('show');
+    document.getElementById('sheetMask').classList.add('show');
+    setTimeout(function(){ document.getElementById('sInput').focus(); }, 220);
+  });
+  document.getElementById('sheetMask').addEventListener('click', closeSheet);
+  document.getElementById('sCancel').addEventListener('click', closeSheet);
+  document.querySelectorAll('.chip').forEach(function(c){
+    c.addEventListener('click', function(){ document.getElementById('sInput').value = c.getAttribute('data-q'); });
+  });
+  function applyQuery(q) {
+    items.forEach(function(i){ i.isNew = false; });
+    var changed = [];
+    if (q.indexOf('实验楼') >= 0) {
+      if (!items.some(function(i){ return i.id === 'badge'; })) {
+        items.push({ id:'badge', name:'工牌', reason:'实验楼要刷', group:'must', done:false, isNew:true });
+        changed.push('工牌');
+      }
+      var lg = items.find(function(i){ return i.id === 'log'; });
+      if (lg) { lg.group = 'must'; lg.reason = '实验课要用'; lg.isNew = true; changed.push('实验记录本'); }
+      document.getElementById('headSub').textContent = '下午去实验楼';
+      document.getElementById('whyList').innerHTML =
+        '<p><b>今日安排</b>：下午去实验楼</p><p><b>位置</b>：宿舍 3 栋，还没出门</p><p><b>地点模板</b>：实验楼要刷工牌</p>';
+    } else if (q.indexOf('雨') >= 0) {
+      var um = items.find(function(i){ return i.id === 'umb'; });
+      if (um && um.done) { um.done = false; changed.push('伞'); }
+      document.getElementById('headSub').textContent = '今天有雨';
+      document.getElementById('whyList').innerHTML = '<p><b>天气</b>：下午有雨</p><p><b>常备</b>：雨天补一把伞</p>';
+    } else if (q.indexOf('教学楼') >= 0 || q.indexOf('早八') >= 0) {
+      items = items.filter(function(i){ return i.id !== 'badge'; });
+      document.getElementById('headSub').textContent = '早八去 3 号教学楼';
+      document.getElementById('whyList').innerHTML = '<p><b>今日安排</b>：第一节课在 3 号教学楼</p><p><b>地点模板</b>：教学不用工牌</p>';
+    } else {
+      document.getElementById('headSub').textContent = '没查到行程，按老规矩来';
+    }
+    document.getElementById('why').classList.add('open');
+    render();
+    closeSheet();
+    if (changed.length) notify('换了 ' + changed.length + ' 样', changed.join('、') + '已加进清单');
+  }
+  document.getElementById('sGo').addEventListener('click', function(){ applyQuery(document.getElementById('sInput').value.trim()); });
+  document.getElementById('sInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') applyQuery(this.value.trim()); });
+
+  function notify(title, body) {
+    document.getElementById('toastTitle').textContent = title;
+    document.getElementById('toastBody').textContent = body;
+    var el = document.getElementById('osToast');
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+  }
+  function setScene(out) {
+    manualScene = out;
+    document.getElementById('sceneText').textContent = out ? '我出门了' : '我在宿舍';
+    document.getElementById('setOut').classList.toggle('on', out);
+    document.getElementById('setDorm').classList.toggle('on', !out);
+    document.getElementById('locText').textContent = out ? '宿舍外 · 手动场景' : '宿舍 3 栋 · 周四';
+    document.getElementById('statusDot').className = 'dot' + (out ? ' manual' : '');
+    if (out) {
+      var left = items.filter(function(i){ return !i.done; });
+      if (left.length) notify('还剩 ' + left.length + ' 样', left.slice(0,3).map(function(i){return i.name;}).join('、') + '别忘带');
+      else notify('齐了，走吧', '都带上了');
+    }
+  }
+  document.getElementById('sceneBtn').addEventListener('click', function(){ setScene(!manualScene); });
+  document.getElementById('setOut').addEventListener('click', function(){ setScene(true); });
+  document.getElementById('setDorm').addEventListener('click', function(){ setScene(false); });
+  render();
+</script>
+</body>
+</html>
