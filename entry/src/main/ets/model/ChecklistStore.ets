@@ -11,7 +11,12 @@ export class AppState {
   @Trace dotState: DotState = 'ok';
   @Trace offline: boolean = false;
   @Trace whyExpanded: boolean = false;
-  @Trace evidence: ToolEvidence[] = [];
+  @Trace evidence: ToolEvidence[] = [
+    { tool: '今日安排', detail: '第一节课在 3 号教学楼' },
+    { tool: '当前位置', detail: '宿舍 3 栋，还没出门' },
+    { tool: '地点模板', detail: '按默认常备清单来' },
+    { tool: '设备状态', detail: '提醒开关可随时调' }
+  ];
   @Trace busy: boolean = false;
   @Trace permissionGranted: boolean = false;
   @Trace notificationEnabled: boolean = false;

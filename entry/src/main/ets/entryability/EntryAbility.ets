@@ -6,6 +6,17 @@ import { LlmClient } from '../agent/LlmClient';
 export default class EntryAbility extends UIAbility {
   onWindowStageCreate(windowStage: window.WindowStage): void {
     LlmClient.load(this.context);
+    try {
+      const mainWindow: window.Window = windowStage.getMainWindowSync();
+      mainWindow.setWindowSystemBarProperties({
+        statusBarColor: '#0C3A31',
+        statusBarContentColor: '#FBF7EE',
+        navigationBarColor: '#F5EFE2',
+        navigationBarContentColor: '#101C18'
+      });
+    } catch (err) {
+      hilog.warn(0xDA00, 'EntryAbility', 'setWindowSystemBarProperties failed');
+    }
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(0xDA00, 'EntryAbility', 'loadContent failed: %{public}d', err.code);
