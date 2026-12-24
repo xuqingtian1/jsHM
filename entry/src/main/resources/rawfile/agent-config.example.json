@@ -1,0 +1,6 @@
+{
+  "apiKey": "",
+  "baseUrl": "https://api.deepseek.com/v1/chat/completions",
+  "model": "deepseek-chat",
+  "timeoutMs": 8000
+}

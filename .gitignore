@@ -1,0 +1,12 @@
+/node_modules
+/oh_modules
+/.hvigor
+/build
+**/build
+/.idea
+*.hap
+*.p12
+*.cer
+*.p7b
+*.keystore
+entry/src/main/resources/rawfile/agent-config.local.json

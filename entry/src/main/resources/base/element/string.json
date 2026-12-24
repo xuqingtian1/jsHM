@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "出门前 3 分钟"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "带没带"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "带没带"
+    },
+    {
+      "name": "reason_location",
+      "value": "判断你是否离开宿舍，出门时提醒没带的东西"
+    }
+  ]
+}
