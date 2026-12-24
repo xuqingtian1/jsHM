@@ -20,11 +20,17 @@ export class ChecklistItem {
   }
 }
 
+export interface SuggestedItem {
+  name: string;
+  reason: string;
+}
+
 export interface IntentResult {
   destination: string;
   timeText: string;
   purpose: string;
   weatherRain: boolean;
+  suggestions: SuggestedItem[];
   source: SourceKind;
 }
 

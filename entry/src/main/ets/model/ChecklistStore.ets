@@ -53,6 +53,10 @@ export class AppState {
       this.subtitle = intent.timeText.length > 0
         ? (intent.timeText + '去' + intent.destination)
         : ('今天去' + intent.destination);
+    } else if (intent.purpose.length > 0) {
+      this.subtitle = intent.timeText.length > 0
+        ? (intent.timeText + intent.purpose)
+        : intent.purpose;
     } else if (intent.weatherRain) {
       this.subtitle = '今天有雨';
     } else if (intent.timeText.length > 0) {

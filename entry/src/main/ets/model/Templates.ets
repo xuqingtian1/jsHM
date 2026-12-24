@@ -1,4 +1,4 @@
-import { ChecklistItem, IntentResult, SceneTemplate, TemplateSpec } from './DataTypes';
+import { ChecklistItem, IntentResult, SceneTemplate, SuggestedItem, TemplateSpec } from './DataTypes';
 
 export const DORM_LAT: number = 34.2460;
 export const DORM_LON: number = 108.9420;
@@ -77,11 +77,21 @@ export function localParseIntent(query: string): IntentResult {
     weatherRain = true;
   }
 
+  const suggestions: SuggestedItem[] = [];
+  if (query.includes('英语') || query.includes('单词') || query.includes('听力')) {
+    const book: SuggestedItem = { name: '英语书', reason: '要学英语' };
+    suggestions.push(book);
+    if (purpose.length === 0) {
+      purpose = '学英语';
+    }
+  }
+
   return {
     destination: destination,
     timeText: timeText,
     purpose: purpose,
     weatherRain: weatherRain,
+    suggestions: suggestions,
     source: 'local'
   };
 }

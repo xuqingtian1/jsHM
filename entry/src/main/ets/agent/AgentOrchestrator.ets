@@ -19,6 +19,7 @@ export class AgentOrchestrator {
 
     const added: string[] = [];
     const removed: string[] = [];
+    let touched: boolean = false;
     for (const item of state.items) {
       item.isNew = false;
     }
@@ -54,6 +55,9 @@ export class AgentOrchestrator {
           state.items.push(fresh);
           added.push(spec.name);
         } else {
+          if (existing.reason !== spec.reason || existing.group !== spec.group) {
+            touched = true;
+          }
           existing.reason = spec.reason;
           existing.group = spec.group;
           existing.isNew = true;
@@ -81,7 +85,41 @@ export class AgentOrchestrator {
       }
     }
 
-    const summary: string = intent.source === 'llm' ? '按你的行程改好了' : '离线建议';
+    let sugIndex: number = 0;
+    for (const suggestion of intent.suggestions) {
+      let exact: ChecklistItem | undefined = undefined;
+      let similar: boolean = false;
+      for (const item of state.items) {
+        if (item.name === suggestion.name) {
+          exact = item;
+          break;
+        }
+        if (item.name.includes(suggestion.name) || suggestion.name.includes(item.name)) {
+          similar = true;
+        }
+      }
+      if (similar && exact === undefined) {
+        continue;
+      }
+      if (exact === undefined) {
+        const fresh: ChecklistItem = new ChecklistItem('sug-' + sugIndex, suggestion.name, suggestion.reason, 'must');
+        sugIndex++;
+        fresh.isNew = true;
+        state.items.push(fresh);
+        added.push(suggestion.name);
+      } else if (exact.reason !== suggestion.reason || exact.group !== 'must') {
+        exact.reason = suggestion.reason;
+        exact.group = 'must';
+        exact.isNew = true;
+        touched = true;
+      }
+    }
+
+    const changed: boolean = added.length > 0 || removed.length > 0 || touched;
+    let summary: string = '离线建议';
+    if (intent.source === 'llm') {
+      summary = changed ? '按你的行程改好了' : '没找到要改的，清单没动';
+    }
     return {
       summary: summary,
       evidence: evidence,

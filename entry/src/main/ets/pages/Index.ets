@@ -111,7 +111,7 @@ struct Index {
   }
 
   @Builder
-  sectionLabel(title: string, count: number, soft: boolean): void {
+  sectionLabel(title: string, soft: boolean): void {
     Row() {
       Row() {
         Text('')
@@ -123,7 +123,8 @@ struct Index {
           .fontColor(COLOR_INK_MUTED)
           .margin({ left: 10 })
       }
-      Text(count.toString() + ' 样')
+      Text((soft ? this.maybeItems() : this.mustItems())
+        .filter((i: ChecklistItem): boolean => !i.done).length.toString() + ' 样')
         .fontSize(11)
         .fontColor(COLOR_INK_MUTED)
     }
@@ -267,7 +268,7 @@ struct Index {
 
           Scroll() {
             Column() {
-              this.sectionLabel('必带', this.mustItems().filter((i: ChecklistItem): boolean => !i.done).length, false)
+              this.sectionLabel('必带', false)
               ForEach(this.mustItems(), (item: ChecklistItem, index: number): void => {
                 CheckItem({
                   item: item,
@@ -279,7 +280,7 @@ struct Index {
                 })
               }, (item: ChecklistItem): string => item.id)
 
-              this.sectionLabel('看情况', this.maybeItems().filter((i: ChecklistItem): boolean => !i.done).length, true)
+              this.sectionLabel('看情况', true)
               ForEach(this.maybeItems(), (item: ChecklistItem, index: number): void => {
                 CheckItem({
                   item: item,
