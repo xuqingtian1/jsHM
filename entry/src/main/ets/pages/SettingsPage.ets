@@ -1,6 +1,7 @@
 import router from '@ohos.router';
+import common from '@ohos.app.ability.common';
 import { AppState, AppStateStore } from '../model/ChecklistStore';
-import { SceneTemplate } from '../model/DataTypes';
+import { ChecklistItem, SceneTemplate } from '../model/DataTypes';
 import { placeTemplates } from '../model/Templates';
 import { PaperSurface } from '../components/PaperSurface';
 import {
@@ -8,24 +9,111 @@ import {
   COLOR_LINE, COLOR_PAPER, COLOR_SIGNAL, easeOut
 } from '../components/DesignTokens';
 import { NotificationService } from '../system/NotificationService';
+import { LocationService } from '../system/LocationService';
+import { ReminderFlow } from '../system/ReminderFlow';
+import { Persistence } from '../system/Persistence';
 
 @Entry
 @ComponentV2
 struct SettingsPage {
   @Local state: AppState = AppStateStore.shared;
+  @Local newName: string = '';
   private notifier: NotificationService = new NotificationService();
 
-  private async setScene(out: boolean): Promise<void> {
+  onPageShow(): void {
+    NotificationService.isEnabled().then((ok: boolean): void => {
+      this.state.notificationEnabled = ok;
+    });
+  }
+
+  private showTip(text: string): void {
+    this.getUIContext().getPromptAction().showToast({ message: text, duration: 2000 });
+  }
+
+  private async switchScene(out: boolean): Promise<void> {
+    let msg: string;
     if (out) {
-      this.state.setScene('out', '宿舍外 · 手动场景');
-      const names: string[] = this.state.remainingNames();
-      if (names.length > 0) {
-        await this.notifier.publish('还剩 ' + names.length + ' 样', names.slice(0, 3).join('、') + '别忘带');
-      }
+      msg = await ReminderFlow.goOut(this.state, this.notifier, '宿舍外 · 手动场景');
     } else {
-      this.state.setScene('dorm', '宿舍 3 栋 · 周四');
-      await this.notifier.cancel();
+      msg = await ReminderFlow.backDorm(this.state, this.notifier);
     }
+    this.showTip(msg);
+    Persistence.save(this.state.snapshot());
+  }
+
+  private async retryPermission(): Promise<void> {
+    const ctx: common.Context | undefined = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    if (this.state.permissionGranted && this.state.locationKnown) {
+      this.showTip('定位已可用');
+      return;
+    }
+    const had: boolean = this.state.permissionGranted;
+    const svc: LocationService = new LocationService();
+    const granted: boolean = await svc.requestPermission(ctx);
+    this.state.permissionGranted = granted;
+    if (granted && !had) {
+      this.showTip('已授权，返回首页后会自动定位');
+    } else if (granted) {
+      this.showTip('定位暂不可用，继续用手动场景');
+    } else {
+      this.showTip('未获得定位权限，继续用手动场景');
+    }
+  }
+
+  private async toggleNotify(): Promise<void> {
+    const ctx: common.Context | undefined = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    if (this.state.notificationEnabled) {
+      const still: boolean = await NotificationService.isEnabled();
+      this.state.notificationEnabled = still;
+      this.showTip(still ? '通知已开启' : '通知已在系统里关闭');
+      return;
+    }
+    const ok: boolean = await this.notifier.enable(ctx as common.UIAbilityContext);
+    this.state.notificationEnabled = ok;
+    this.showTip(ok ? '通知已开启' : '未开启通知，出门提醒只在页内显示');
+  }
+
+  private addCustom(): void {
+    const err: string = this.state.addItem(this.newName, '手动加的');
+    if (err.length > 0) {
+      this.showTip(err);
+      return;
+    }
+    this.newName = '';
+    Persistence.save(this.state.snapshot());
+    this.showTip('加到必带里了');
+  }
+
+  private removeItem(item: ChecklistItem): void {
+    if (!this.state.removeItem(item.id)) {
+      this.showTip('至少留一项');
+      return;
+    }
+    Persistence.save(this.state.snapshot());
+    this.showTip('删掉了「' + item.name + '」');
+  }
+
+  private resetItems(): void {
+    this.state.resetItems();
+    Persistence.save(this.state.snapshot());
+    this.showTip('已恢复默认清单');
+  }
+
+  private permissionText(): string {
+    if (!this.state.permissionGranted) {
+      return '未授权';
+    }
+    return this.state.locationKnown ? '已授权 · 定位可用' : '已授权 · 定位不可用';
+  }
+
+  private permissionGood(): boolean {
+    return this.state.permissionGranted && this.state.locationKnown;
   }
 
   @Builder
@@ -75,7 +163,7 @@ struct SettingsPage {
         .width('100%')
         .alignItems(VerticalAlign.Top)
 
-        Text('地点、提醒，都在这调')
+        Text('地点、物品、提醒，都在这调')
           .fontSize(11)
           .fontColor(COLOR_CREAM)
           .opacity(0.68)
@@ -128,6 +216,42 @@ struct SettingsPage {
   }
 
   @Builder
+  itemsTitle(): void {
+    Row() {
+      Row() {
+        Row()
+          .width(8)
+          .height(8)
+          .backgroundColor(COLOR_SIGNAL)
+        Text('常备物品')
+          .fontSize(12)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(COLOR_INK)
+          .letterSpacing(1)
+          .margin({ left: 8 })
+        Text(this.state.items.length.toString() + ' 项')
+          .fontSize(10)
+          .fontColor(COLOR_INK_MUTED)
+          .fontFamily('monospace')
+          .margin({ left: 8 })
+      }
+      Text('恢复默认')
+        .fontSize(10)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(COLOR_INK_MUTED)
+        .border({ width: 1, color: COLOR_LINE, radius: 1 })
+        .padding({ left: 7, right: 7, top: 4, bottom: 4 })
+        .onClick((): void => {
+          this.resetItems();
+        })
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.SpaceBetween)
+    .alignItems(VerticalAlign.Center)
+    .margin({ top: 20, bottom: 2 })
+  }
+
+  @Builder
   statusTag(text: string, good: boolean): void {
     Text(text)
       .fontSize(10)
@@ -135,6 +259,91 @@ struct SettingsPage {
       .fontColor(good ? COLOR_FOREST : COLOR_AMBER)
       .border({ width: 1, color: good ? COLOR_FOREST : COLOR_AMBER, radius: 1 })
       .padding({ left: 5, right: 5, top: 3, bottom: 3 })
+  }
+
+  @Builder
+  placeRow(tpl: SceneTemplate, idx: number): void {
+    Row() {
+      Text((idx < 9 ? '0' : '') + (idx + 1).toString())
+        .fontSize(10)
+        .fontColor(COLOR_INK_MUTED)
+        .fontFamily('monospace')
+        .width(26)
+        .margin({ top: 4 })
+      Column() {
+        Text(tpl.place)
+          .fontSize(17)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(COLOR_INK)
+          .letterSpacing(-0.2)
+        Text(tpl.note)
+          .fontSize(11)
+          .fontColor(COLOR_INK_MUTED)
+          .margin({ top: 4 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Text(tpl.items.length.toString() + ' 样')
+        .fontSize(10)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(COLOR_SIGNAL)
+        .border({ width: 1, color: COLOR_SIGNAL, radius: 1 })
+        .padding({ left: 5, right: 5, top: 3, bottom: 3 })
+    }
+    .width('100%')
+    .padding({ top: 14, bottom: 14 })
+    .border({ width: { bottom: 1 }, color: COLOR_LINE })
+    .alignItems(VerticalAlign.Top)
+  }
+
+  @Builder
+  itemRow(item: ChecklistItem, idx: number): void {
+    Row() {
+      Text((idx < 9 ? '0' : '') + (idx + 1).toString())
+        .fontSize(10)
+        .fontColor(COLOR_INK_MUTED)
+        .fontFamily('monospace')
+        .width(26)
+        .margin({ top: 3 })
+      Column() {
+        Row() {
+          Text(item.name)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_INK)
+          Text(item.group === 'must' ? '必带' : '看情况')
+            .fontSize(9)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(item.group === 'must' ? COLOR_SIGNAL : COLOR_AMBER)
+            .border({ width: 1, color: item.group === 'must' ? COLOR_SIGNAL : COLOR_AMBER, radius: 1 })
+            .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+            .margin({ left: 7 })
+        }
+        .alignItems(VerticalAlign.Center)
+        Text(item.reason)
+          .fontSize(11)
+          .fontColor(COLOR_INK_MUTED)
+          .margin({ top: 3 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Text('删')
+        .fontSize(11)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(COLOR_INK_MUTED)
+        .border({ width: 1, color: COLOR_LINE, radius: 1 })
+        .padding({ left: 9, right: 9, top: 6, bottom: 6 })
+        .margin({ left: 8 })
+        .onClick((): void => {
+          this.removeItem(item);
+        })
+    }
+    .width('100%')
+    .padding({ top: 11, bottom: 11 })
+    .border({ width: { bottom: 1 }, color: COLOR_LINE })
+    .alignItems(VerticalAlign.Top)
   }
 
   build() {
@@ -148,43 +357,49 @@ struct SettingsPage {
               this.sectionTitle('地点模板', '3 处', false)
 
               ForEach(placeTemplates(), (tpl: SceneTemplate, idx: number): void => {
-                Row() {
-                  Text((idx < 9 ? '0' : '') + (idx + 1).toString())
-                    .fontSize(10)
-                    .fontColor(COLOR_INK_MUTED)
-                    .fontFamily('monospace')
-                    .width(26)
-                    .margin({ top: 4 })
-                  Column() {
-                    Text(tpl.place)
-                      .fontSize(17)
-                      .fontWeight(FontWeight.Bold)
-                      .fontColor(COLOR_INK)
-                      .letterSpacing(-0.2)
-                    Text(tpl.items.map((it): string => it.name).join(' · '))
-                      .fontSize(11)
-                      .fontColor(COLOR_INK_MUTED)
-                      .margin({ top: 4 })
-                  }
-                  .alignItems(HorizontalAlign.Start)
-                  .layoutWeight(1)
-
-                  Text(tpl.place === '实验楼' ? '自动补' : '常备')
-                    .fontSize(10)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(tpl.place === '实验楼' ? COLOR_SIGNAL : COLOR_INK_MUTED)
-                    .border({
-                      width: 1,
-                      color: tpl.place === '实验楼' ? COLOR_SIGNAL : COLOR_LINE,
-                      radius: 1
-                    })
-                    .padding({ left: 5, right: 5, top: 3, bottom: 3 })
-                }
-                .width('100%')
-                .padding({ top: 14, bottom: 14 })
-                .border({ width: { bottom: 1 }, color: COLOR_LINE })
-                .alignItems(VerticalAlign.Top)
+                this.placeRow(tpl, idx);
               }, (tpl: SceneTemplate): string => tpl.place)
+
+              this.itemsTitle()
+
+              Row() {
+                TextInput({ text: this.newName, placeholder: '补一条，如：充电宝' })
+                  .fontSize(15)
+                  .fontColor(COLOR_INK)
+                  .placeholderColor('#8A8E84')
+                  .backgroundColor(Color.Transparent)
+                  .border({ width: 0 })
+                  .borderRadius(0)
+                  .caretColor(COLOR_FOREST)
+                  .maxLength(12)
+                  .padding({ left: 0, right: 0, top: 10, bottom: 10 })
+                  .layoutWeight(1)
+                  .onChange((value: string): void => {
+                    this.newName = value;
+                  })
+                  .onSubmit((): void => {
+                    this.addCustom();
+                  })
+                Text('加一条')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(COLOR_CREAM)
+                  .backgroundColor(COLOR_FOREST)
+                  .borderRadius(1)
+                  .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+                  .margin({ left: 10 })
+                  .onClick((): void => {
+                    this.addCustom();
+                  })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              .border({ width: { bottom: 1 }, color: COLOR_LINE })
+              .margin({ top: 6, bottom: 2 })
+
+              ForEach(this.state.items, (item: ChecklistItem, idx: number): void => {
+                this.itemRow(item, idx);
+              }, (item: ChecklistItem): string => item.id + '-' + item.name)
 
               this.sectionTitle('场景与提醒', '', true)
 
@@ -216,7 +431,7 @@ struct SettingsPage {
                     .padding({ left: 9, right: 9, top: 8, bottom: 8 })
                     .onClick((): void => {
                       animateTo({ curve: easeOut(), duration: 220 }, (): void => {
-                        this.setScene(false);
+                        this.switchScene(false);
                       });
                     })
                   Text('我出门了')
@@ -233,7 +448,7 @@ struct SettingsPage {
                     .margin({ left: 6 })
                     .onClick((): void => {
                       animateTo({ curve: easeOut(), duration: 220 }, (): void => {
-                        this.setScene(true);
+                        this.switchScene(true);
                       });
                     })
                 }
@@ -244,46 +459,68 @@ struct SettingsPage {
               .alignItems(VerticalAlign.Center)
 
               Row() {
-                Text('位置权限')
-                  .fontSize(17)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(COLOR_INK)
-                  .layoutWeight(1)
-                this.statusTag(this.state.permissionGranted ? '已允许' : '未授权', this.state.permissionGranted)
+                Column() {
+                  Text('位置权限')
+                    .fontSize(17)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(COLOR_INK)
+                  Text('点一下重新申请或重试定位')
+                    .fontSize(11)
+                    .fontColor(COLOR_INK_MUTED)
+                    .margin({ top: 4 })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+                this.statusTag(this.permissionText(), this.permissionGood())
               }
               .width('100%')
-              .padding({ top: 16, bottom: 16 })
+              .padding({ top: 14, bottom: 14 })
               .border({ width: { bottom: 1 }, color: COLOR_LINE })
               .alignItems(VerticalAlign.Center)
+              .onClick((): void => {
+                this.retryPermission();
+              })
 
               Row() {
-                Text('通知提醒')
-                  .fontSize(17)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor(COLOR_INK)
-                  .layoutWeight(1)
+                Column() {
+                  Text('通知提醒')
+                    .fontSize(17)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(COLOR_INK)
+                  Text('点一下检查或开启')
+                    .fontSize(11)
+                    .fontColor(COLOR_INK_MUTED)
+                    .margin({ top: 4 })
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
                 this.statusTag(this.state.notificationEnabled ? '已开启' : '未开启', this.state.notificationEnabled)
               }
               .width('100%')
-              .padding({ top: 16, bottom: 16 })
+              .padding({ top: 14, bottom: 14 })
               .border({ width: { bottom: 1 }, color: COLOR_LINE })
               .alignItems(VerticalAlign.Center)
+              .onClick((): void => {
+                this.toggleNotify();
+              })
 
               Row() {
                 Row()
                   .width(6)
                   .height(6)
                   .backgroundColor(COLOR_AMBER)
-                Text('接口未连时显示「离线建议」')
+                Text('定位不可用时按手动场景；接口未连时显示「离线建议」')
                   .fontSize(10)
                   .fontColor(COLOR_INK_MUTED)
                   .margin({ left: 7 })
+                  .layoutWeight(1)
               }
+              .width('100%')
               .margin({ top: 16 })
-              .alignItems(VerticalAlign.Center)
+              .alignItems(VerticalAlign.Top)
             }
             .width('100%')
-            .padding({ left: 24, right: 24, top: 4, bottom: 24 })
+            .padding({ left: 24, right: 24, top: 4, bottom: 30 })
             .alignItems(HorizontalAlign.Start)
           }
           .layoutWeight(1)

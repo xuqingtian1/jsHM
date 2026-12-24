@@ -10,6 +10,11 @@ export interface Coord {
   longitude: number;
 }
 
+export interface LocationStartResult {
+  granted: boolean;
+  located: boolean;
+}
+
 export class LocationService {
   private callback: Callback<geoLocationManager.Location> | undefined = undefined;
   private listening: boolean = false;
@@ -27,10 +32,10 @@ export class LocationService {
     }
   }
 
-  async start(context: common.Context, onCoord: (coord: Coord) => void): Promise<boolean> {
+  async start(context: common.Context, onCoord: (coord: Coord) => void): Promise<LocationStartResult> {
     const granted: boolean = await this.requestPermission(context);
     if (!granted) {
-      return false;
+      return { granted: false, located: false };
     }
     try {
       const single: geoLocationManager.SingleLocationRequest = {
@@ -48,11 +53,11 @@ export class LocationService {
         geoLocationManager.on('locationChange', continuous, this.callback);
         this.listening = true;
       }
-      return true;
+      return { granted: true, located: true };
     } catch (error) {
       const err: BusinessError = error as BusinessError;
       hilog.warn(0xDA01, 'LocationService', 'location unavailable: %{public}d', err.code);
-      return false;
+      return { granted: true, located: false };
     }
   }
 

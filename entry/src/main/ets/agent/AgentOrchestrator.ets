@@ -7,6 +7,7 @@ import { ToolKit } from './ToolKit';
 
 export class AgentOrchestrator {
   static async run(query: string, state: AppState, coord: Coord | undefined): Promise<AgentPlan> {
+    const subtitleBefore: string = state.subtitle;
     const intent = await IntentParser.parse(query, state);
     state.applyIntent(intent);
 
@@ -60,7 +61,6 @@ export class AgentOrchestrator {
           }
           existing.reason = spec.reason;
           existing.group = spec.group;
-          existing.isNew = true;
         }
       }
     }
@@ -79,9 +79,24 @@ export class AgentOrchestrator {
         state.items.push(fresh);
         added.push('伞');
       } else {
+        if (umbrella.reason !== '今天有雨' || umbrella.group !== 'must' || umbrella.done) {
+          touched = true;
+        }
         umbrella.reason = '今天有雨';
         umbrella.group = 'must';
         umbrella.done = false;
+      }
+    } else if (intent.weatherMentioned) {
+      // 用户明确说今天不下雨：伞移到“看情况”，理由改成不下雨，不再占必带
+      for (const item of state.items) {
+        if (item.id === 'umb') {
+          if (item.reason !== '今天不下雨' || item.group !== 'maybe') {
+            touched = true;
+          }
+          item.reason = '今天不下雨';
+          item.group = 'maybe';
+          break;
+        }
       }
     }
 
@@ -109,15 +124,29 @@ export class AgentOrchestrator {
       } else if (exact.reason !== suggestion.reason || exact.group !== 'must') {
         exact.reason = suggestion.reason;
         exact.group = 'must';
-        exact.isNew = true;
         touched = true;
       }
     }
 
     const changed: boolean = added.length > 0 || removed.length > 0 || touched;
-    let summary: string = '离线建议';
+    const tripChanged: boolean = state.subtitle !== subtitleBefore;
+    let summary: string;
     if (intent.source === 'llm') {
-      summary = changed ? '按你的行程改好了' : '没找到要改的，清单没动';
+      if (changed) {
+        summary = '按你的行程改好了';
+      } else if (tripChanged) {
+        summary = '行程记下了，清单没动';
+      } else {
+        summary = '没听懂，清单没动';
+      }
+    } else {
+      if (changed) {
+        summary = '离线建议，已按本地规则调整';
+      } else if (tripChanged) {
+        summary = '离线建议，行程记下了';
+      } else {
+        summary = '离线建议，清单没动';
+      }
     }
     return {
       summary: summary,

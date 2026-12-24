@@ -1,6 +1,7 @@
 import router from '@ohos.router';
 import common from '@ohos.app.ability.common';
-import { AppState, AppStateStore } from '../model/ChecklistStore';
+import { KeyboardAvoidMode } from '@ohos.arkui.UIContext';
+import { AppState, AppStateStore, dormLocationText, UNKNOWN_LOCATION_TEXT } from '../model/ChecklistStore';
 import { ChecklistItem, ToolEvidence } from '../model/DataTypes';
 import { CheckItem } from '../components/CheckItem';
 import { PaperSurface } from '../components/PaperSurface';
@@ -9,8 +10,10 @@ import {
   COLOR_LINE, COLOR_PAPER, COLOR_SIGNAL, COLOR_SIGNAL_BRIGHT, easeOut
 } from '../components/DesignTokens';
 import { AgentOrchestrator } from '../agent/AgentOrchestrator';
-import { LocationService, Coord } from '../system/LocationService';
+import { LocationService, Coord, LocationStartResult } from '../system/LocationService';
 import { NotificationService } from '../system/NotificationService';
+import { ReminderFlow } from '../system/ReminderFlow';
+import { Persistence } from '../system/Persistence';
 
 @Entry
 @ComponentV2
@@ -25,6 +28,8 @@ struct Index {
   private toastTimer: number = -1;
   private clockTimer: number = -1;
   private scroller: Scroller = new Scroller();
+  private locating: boolean = false;
+  private hostCtx: common.UIAbilityContext | undefined = undefined;
 
   async aboutToAppear(): Promise<void> {
     this.updateClock();
@@ -35,26 +40,80 @@ struct Index {
     if (ctx === undefined) {
       return;
     }
-    this.notifier.enable(ctx as common.UIAbilityContext).then((ok: boolean): void => {
+    this.hostCtx = ctx as common.UIAbilityContext;
+    this.notifier.enable(this.hostCtx).then((ok: boolean): void => {
       this.state.notificationEnabled = ok;
     });
-    const granted: boolean = await this.location.start(ctx, (coord: Coord): void => {
-      this.coord = coord;
-      this.state.permissionGranted = true;
+    await this.syncLocation();
+  }
+
+  onPageShow(): void {
+    NotificationService.isEnabled().then((ok: boolean): void => {
+      this.state.notificationEnabled = ok;
     });
-    this.state.permissionGranted = granted;
-    if (!granted) {
-      this.state.dotState = 'offline';
+    if (!this.locating && !this.state.locationKnown) {
+      this.syncLocation().then((): void => {});
     }
+  }
+
+  onBackPress(): boolean {
+    if (this.showSheet) {
+      this.closeSheet();
+      return true;
+    }
+    return false;
   }
 
   aboutToDisappear(): void {
     this.location.stop();
+    Persistence.save(this.state.snapshot());
     if (this.toastTimer >= 0) {
       clearTimeout(this.toastTimer);
     }
     if (this.clockTimer >= 0) {
       clearInterval(this.clockTimer);
+    }
+  }
+
+  private async syncLocation(): Promise<void> {
+    if (this.hostCtx === undefined || this.locating) {
+      return;
+    }
+    this.locating = true;
+    try {
+      const res: LocationStartResult = await this.location.start(this.hostCtx, (coord: Coord): void => {
+        this.onCoord(coord);
+      });
+      this.state.permissionGranted = res.granted;
+      if (!res.located) {
+        this.state.locationKnown = false;
+        if (this.state.sceneMode === 'dorm') {
+          this.state.dotState = 'offline';
+          this.state.locationText = UNKNOWN_LOCATION_TEXT;
+        }
+      } else {
+        this.state.locationKnown = true;
+        if (this.state.sceneMode === 'dorm') {
+          this.state.dotState = 'ok';
+          this.state.locationText = dormLocationText();
+        }
+      }
+    } finally {
+      this.locating = false;
+    }
+  }
+
+  private onCoord(coord: Coord): void {
+    this.coord = coord;
+    this.state.locationKnown = true;
+    if (this.state.sceneMode === 'dorm' && LocationService.isOutsideDorm(coord)) {
+      ReminderFlow.goOut(this.state, this.notifier, '已离开宿舍 · 围栏外').then((msg: string): void => {
+        this.flash(msg);
+        Persistence.save(this.state.snapshot());
+      });
+    } else if (this.state.sceneMode === 'dorm') {
+      this.state.dotState = 'ok';
+      this.state.locationText = dormLocationText();
     }
   }
 
@@ -97,26 +156,37 @@ struct Index {
     }, 2800);
   }
 
+  private openSheet(): void {
+    this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+    animateTo({ curve: easeOut(), duration: 220 }, (): void => {
+      this.showSheet = true;
+    });
+  }
+
+  private closeSheet(): void {
+    animateTo({ curve: easeOut(), duration: 220 }, (): void => {
+      this.showSheet = false;
+    });
+    setTimeout((): void => {
+      if (!this.showSheet) {
+        this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
+      }
+    }, 280);
+  }
+
   private async toggleScene(): Promise<void> {
     if (this.state.sceneMode === 'dorm') {
-      this.state.setScene('out', '宿舍外 · 手动场景');
-      const names: string[] = this.state.remainingNames();
-      if (names.length > 0) {
-        const body: string = names.slice(0, 3).join('、') + '别忘带';
-        await this.notifier.publish('还剩 ' + names.length + ' 样', body);
-        this.flash('还剩 ' + names.length + ' 样');
-      } else {
-        await this.notifier.publish('齐了，走吧', '都带上了');
-        this.flash('齐了，走吧');
-      }
+      const msg: string = await ReminderFlow.goOut(this.state, this.notifier, '宿舍外 · 手动场景');
+      this.flash(msg);
     } else {
-      this.state.setScene('dorm', '宿舍 3 栋 · 周四');
-      await this.notifier.cancel();
+      const msg: string = await ReminderFlow.backDorm(this.state, this.notifier);
+      this.flash(msg);
     }
+    Persistence.save(this.state.snapshot());
   }
 
   private async submitQuery(): Promise<void> {
-    const query: string = this.draft.trim();
+    const query: string = this.draft.trim().slice(0, 40);
     if (query.length === 0 || this.state.busy) {
       return;
     }
@@ -125,12 +195,14 @@ struct Index {
       const plan = await AgentOrchestrator.run(query, this.state, this.coord);
       this.state.applyPlan(plan);
       this.flash(plan.summary);
+      Persistence.save(this.state.snapshot());
     } finally {
       this.state.busy = false;
       this.draft = '';
-      animateTo({ curve: easeOut(), duration: 220 }, (): void => {
-        this.showSheet = false;
-      });
+      this.closeSheet();
+      setTimeout((): void => {
+        this.scroller.scrollEdge(Edge.Top);
+      }, 180);
     }
   }
 
@@ -309,11 +381,20 @@ struct Index {
   }
 
   @Builder
+  emptyGroup(text: string): void {
+    Text(text)
+      .fontSize(11)
+      .fontColor(COLOR_INK_MUTED)
+      .padding({ top: 10, bottom: 10 })
+      .width('100%')
+  }
+
+  @Builder
   whyBlock(): void {
     Column() {
       Row() {
         Path()
-          .commands(this.state.whyExpanded ? 'M2 4 L8 10 L14 4' : 'M4 2 L10 8 L4 14')
+          .commands(this.state.whyExpanded ? 'M2 10 L8 4 L14 10' : 'M4 2 L10 8 L4 14')
           .stroke(COLOR_INK_MUTED)
           .strokeWidth(1.8)
           .strokeLineCap(LineCapStyle.Round)
@@ -335,10 +416,11 @@ struct Index {
       .padding({ top: 14, bottom: 14 })
       .alignItems(VerticalAlign.Center)
       .onClick((): void => {
+        const next: boolean = !this.state.whyExpanded;
         animateTo({ curve: easeOut(), duration: 220 }, (): void => {
-          this.state.whyExpanded = !this.state.whyExpanded;
+          this.state.whyExpanded = next;
         });
-        if (this.state.whyExpanded) {
+        if (next) {
           setTimeout((): void => {
             this.scroller.scrollEdge(Edge.Bottom);
           }, 80);
@@ -462,9 +544,7 @@ struct Index {
         .borderRadius(2)
         .alignItems(VerticalAlign.Center)
         .onClick((): void => {
-          animateTo({ curve: easeOut(), duration: 220 }, (): void => {
-            this.showSheet = true;
-          });
+          this.openSheet();
         })
       }
       .width('100%')
@@ -500,7 +580,7 @@ struct Index {
           .opacity(0.84)
           .padding({ left: 12, top: 8, bottom: 8 })
           .onClick((): void => {
-            this.showSheet = false;
+            this.closeSheet();
           })
       }
       .width('100%')
@@ -518,6 +598,7 @@ struct Index {
             .border({ width: 0 })
             .borderRadius(0)
             .caretColor(COLOR_FOREST)
+            .maxLength(40)
             .padding({ left: 0, right: 0, top: 10, bottom: 10 })
             .onChange((value: string): void => {
               this.draft = value;
@@ -551,7 +632,7 @@ struct Index {
             .fontColor(COLOR_INK_MUTED)
             .padding({ top: 10, bottom: 10, right: 14 })
             .onClick((): void => {
-              this.showSheet = false;
+              this.closeSheet();
             })
           Blank()
           Row() {
@@ -583,11 +664,16 @@ struct Index {
         .margin({ top: 16 })
       }
       .width('100%')
-      .padding({ left: 24, right: 24, top: 14, bottom: 30 })
+      .padding({ left: 24, right: 24, top: 14, bottom: 24 })
       .alignItems(HorizontalAlign.Start)
       .backgroundColor(COLOR_PAPER)
     }
     .width('100%')
+    .transition(
+      TransitionEffect.translate({ y: 56 })
+        .combine(TransitionEffect.OPACITY)
+        .animation({ curve: easeOut(), duration: 220 })
+    )
   }
 
   build() {
@@ -599,23 +685,31 @@ struct Index {
           Scroll(this.scroller) {
             Column() {
               this.sectionLabel('必带', false)
+              if (this.mustItems().length === 0) {
+                this.emptyGroup('必带里暂时是空的')
+              }
               ForEach(this.mustItems(), (item: ChecklistItem, index: number): void => {
                 CheckItem({
                   item: item,
                   index: index + 1,
                   onToggle: (id: string): void => {
                     this.state.toggle(id);
+                    Persistence.save(this.state.snapshot());
                   }
                 })
               }, (item: ChecklistItem): string => item.id)
 
               this.sectionLabel('看情况', true)
+              if (this.maybeItems().length === 0) {
+                this.emptyGroup('暂时没有看情况的项')
+              }
               ForEach(this.maybeItems(), (item: ChecklistItem, index: number): void => {
                 CheckItem({
                   item: item,
                   index: this.mustItems().length + index + 1,
                   onToggle: (id: string): void => {
                     this.state.toggle(id);
+                    Persistence.save(this.state.snapshot());
                   }
                 })
               }, (item: ChecklistItem): string => item.id)
@@ -660,8 +754,9 @@ struct Index {
         .width('100%')
         .height('100%')
         .backgroundColor('#66071410')
+        .transition(TransitionEffect.OPACITY.animation({ curve: easeOut(), duration: 220 }))
         .onClick((): void => {
-          this.showSheet = false;
+          this.closeSheet();
         })
       }
     }

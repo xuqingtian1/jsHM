@@ -12,11 +12,12 @@ export class ChecklistItem {
   @Trace done: boolean = false;
   @Trace isNew: boolean = false;
 
-  constructor(id: string, name: string, reason: string, group: ItemGroup = 'must') {
+  constructor(id: string, name: string, reason: string, group: ItemGroup = 'must', done: boolean = false) {
     this.id = id;
     this.name = name;
     this.reason = reason;
     this.group = group;
+    this.done = done;
   }
 }
 
@@ -30,6 +31,7 @@ export interface IntentResult {
   timeText: string;
   purpose: string;
   weatherRain: boolean;
+  weatherMentioned: boolean;
   suggestions: SuggestedItem[];
   source: SourceKind;
 }
@@ -56,6 +58,22 @@ export interface TemplateSpec {
 
 export interface SceneTemplate {
   place: string;
+  note: string;
   items: TemplateSpec[];
   dropIds: string[];
+}
+
+export interface SavedItem {
+  id: string;
+  name: string;
+  reason: string;
+  group: ItemGroup;
+  done: boolean;
+}
+
+export interface SavedState {
+  items?: SavedItem[];
+  sceneMode?: SceneMode;
+  subtitle?: string;
+  rain?: boolean;
 }

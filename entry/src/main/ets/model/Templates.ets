@@ -18,6 +18,7 @@ export function placeTemplates(): SceneTemplate[] {
 
   const lab: SceneTemplate = {
     place: '实验楼',
+    note: '去时补工牌、实验记录本',
     items: [],
     dropIds: []
   };
@@ -29,6 +30,7 @@ export function placeTemplates(): SceneTemplate[] {
 
   const teach: SceneTemplate = {
     place: '教学楼',
+    note: '去时补课本，去掉工牌',
     items: [],
     dropIds: ['badge']
   };
@@ -38,6 +40,7 @@ export function placeTemplates(): SceneTemplate[] {
 
   const canteen: SceneTemplate = {
     place: '食堂',
+    note: '把学生卡改成食堂理由',
     items: [],
     dropIds: []
   };
@@ -48,21 +51,43 @@ export function placeTemplates(): SceneTemplate[] {
   return result;
 }
 
+interface ExtraRule {
+  key: string;
+  name: string;
+  reason: string;
+}
+
+const EXTRA_RULES: ExtraRule[] = [
+  { key: '电脑', name: '笔记本电脑', reason: '你提到要带电脑' },
+  { key: '充电器', name: '充电器', reason: '给设备充电' },
+  { key: '作业', name: '作业本', reason: '要交作业' },
+  { key: '水杯', name: '水杯', reason: '带上喝水' },
+  { key: '跑步', name: '运动鞋', reason: '要去跑步' },
+  { key: '快递', name: '手机', reason: '拿快递要扫码' },
+  { key: '借书', name: '借书证', reason: '图书馆借书要刷' }
+];
+
+const NO_RAIN_WORDS: string[] = ['不下雨', '没雨', '雨停', '不用伞', '不用带伞', '晴天', '天晴'];
+
 export function localParseIntent(query: string): IntentResult {
   let destination: string = '';
   let timeText: string = '';
   let purpose: string = '';
   let weatherRain: boolean = false;
+  let weatherMentioned: boolean = false;
 
   if (query.includes('实验楼') || query.includes('实验')) {
     destination = '实验楼';
     purpose = '做实验';
-  } else if (query.includes('教学楼') || query.includes('上课') || query.includes('早八')) {
+  } else if (query.includes('教学楼') || query.includes('上课') || query.includes('早八') || query.includes('教室')) {
     destination = '教学楼';
     purpose = '上课';
   } else if (query.includes('食堂') || query.includes('吃饭')) {
     destination = '食堂';
     purpose = '吃饭';
+  } else if (query.includes('图书馆') || query.includes('自习')) {
+    destination = '图书馆';
+    purpose = '自习';
   }
 
   if (query.includes('下午')) {
@@ -73,7 +98,18 @@ export function localParseIntent(query: string): IntentResult {
     timeText = '晚上';
   }
 
-  if (query.includes('雨') || query.includes('伞')) {
+  let noRainHit: boolean = false;
+  for (const word of NO_RAIN_WORDS) {
+    if (query.includes(word)) {
+      noRainHit = true;
+      break;
+    }
+  }
+  if (noRainHit) {
+    weatherMentioned = true;
+    weatherRain = false;
+  } else if (query.includes('雨') || query.includes('伞')) {
+    weatherMentioned = true;
     weatherRain = true;
   }
 
@@ -85,12 +121,22 @@ export function localParseIntent(query: string): IntentResult {
       purpose = '学英语';
     }
   }
+  for (const rule of EXTRA_RULES) {
+    if (suggestions.length >= 2) {
+      break;
+    }
+    if (query.includes(rule.key)) {
+      const extra: SuggestedItem = { name: rule.name, reason: rule.reason };
+      suggestions.push(extra);
+    }
+  }
 
   return {
     destination: destination,
     timeText: timeText,
     purpose: purpose,
     weatherRain: weatherRain,
+    weatherMentioned: weatherMentioned,
     suggestions: suggestions,
     source: 'local'
   };

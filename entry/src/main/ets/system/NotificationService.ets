@@ -6,6 +6,16 @@ import hilog from '@ohos.hilog';
 const REMINDER_ID: number = 1001;
 
 export class NotificationService {
+  static async isEnabled(): Promise<boolean> {
+    try {
+      return await notificationManager.isNotificationEnabled();
+    } catch (error) {
+      const err: BusinessError = error as BusinessError;
+      hilog.warn(0xDA02, 'NotificationService', 'query enabled failed: %{public}d', err.code);
+      return false;
+    }
+  }
+
   async enable(context: common.UIAbilityContext): Promise<boolean> {
     try {
       const enabled: boolean = await notificationManager.isNotificationEnabled();

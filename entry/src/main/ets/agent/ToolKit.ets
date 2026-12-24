@@ -1,6 +1,6 @@
 import { ToolEvidence } from '../model/DataTypes';
 import { AppState } from '../model/ChecklistStore';
-import { DORM_LAT, DORM_LON, placeTemplates } from '../model/Templates';
+import { DORM_LAT, DORM_LON, DORM_RADIUS_M, placeTemplates } from '../model/Templates';
 import { Coord, LocationService } from '../system/LocationService';
 
 export class ToolKit {
@@ -15,11 +15,13 @@ export class ToolKit {
     if (coord === undefined) {
       return {
         tool: '当前位置',
-        detail: state.locationText + '，定位不可用，可手动切换'
+        detail: state.permissionGranted
+          ? '定位暂不可用，按手动场景'
+          : '定位未授权，按手动场景'
       };
     }
     const meters: number = Math.round(LocationService.distanceMeters(coord, DORM_LAT, DORM_LON));
-    const fence: string = meters > 120 ? '已离开宿舍围栏' : '还在宿舍围栏内';
+    const fence: string = meters > DORM_RADIUS_M ? '已离开宿舍围栏' : '还在宿舍围栏内';
     return {
       tool: '当前位置',
       detail: fence + '，距宿舍约 ' + meters + ' 米'
@@ -47,10 +49,12 @@ export class ToolKit {
   }
 
   static queryDeviceState(state: AppState): ToolEvidence {
-    const status: string = state.permissionGranted ? '定位已授权' : '手动场景';
+    const notify: string = state.notificationEnabled ? '通知已开' : '通知未开';
+    const scene: string = state.sceneMode === 'dorm' ? '在宿舍' : '已出门';
+    const locate: string = state.locationKnown ? '定位可用' : '定位不可用';
     return {
       tool: '设备状态',
-      detail: status + '，多端同步接口已预留'
+      detail: notify + '，' + scene + '，' + locate
     };
   }
 }

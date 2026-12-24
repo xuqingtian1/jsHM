@@ -46,7 +46,15 @@ export class LlmClient {
       const bytes: Uint8Array = context.resourceManager.getRawFileContentSync('agent-config.local.json');
       const decoder: util.TextDecoder = new util.TextDecoder('utf-8');
       const parsed: AgentConfig = JSON.parse(decoder.decodeToString(bytes)) as AgentConfig;
-      LlmClient.config = parsed;
+      LlmClient.config = {
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+        baseUrl: typeof parsed.baseUrl === 'string' && parsed.baseUrl.length > 0
+          ? parsed.baseUrl : DEFAULT_CONFIG.baseUrl,
+        model: typeof parsed.model === 'string' && parsed.model.length > 0
+          ? parsed.model : DEFAULT_CONFIG.model,
+        timeoutMs: typeof parsed.timeoutMs === 'number' && parsed.timeoutMs > 0
+          ? parsed.timeoutMs : DEFAULT_CONFIG.timeoutMs
+      };
       hilog.info(0xDA03, 'LlmClient', 'local agent config loaded');
     } catch (error) {
       try {
@@ -114,6 +122,9 @@ export class LlmClient {
       const content: string | undefined = first.message === undefined ? undefined : first.message.content;
       if (content === undefined || content.length === 0) {
         return null;
+      }
+      if (LlmClient.cache.size >= 32) {
+        LlmClient.cache.clear();
       }
       LlmClient.cache.set(key, content);
       return content;
