@@ -85,7 +85,6 @@ export class AgentOrchestrator {
       }
     }
 
-    let sugIndex: number = 0;
     for (const suggestion of intent.suggestions) {
       let exact: ChecklistItem | undefined = undefined;
       let similar: boolean = false;
@@ -102,8 +101,8 @@ export class AgentOrchestrator {
         continue;
       }
       if (exact === undefined) {
-        const fresh: ChecklistItem = new ChecklistItem('sug-' + sugIndex, suggestion.name, suggestion.reason, 'must');
-        sugIndex++;
+        const fresh: ChecklistItem = new ChecklistItem(
+          AgentOrchestrator.suggestionId(state, suggestion.name), suggestion.name, suggestion.reason, 'must');
         fresh.isNew = true;
         state.items.push(fresh);
         added.push(suggestion.name);
@@ -127,5 +126,25 @@ export class AgentOrchestrator {
       removed: removed,
       offline: intent.source === 'local'
     };
+  }
+
+  private static suggestionId(state: AppState, name: string): string {
+    let candidate: string = 'sug-' + name;
+    let suffix: number = 1;
+    let clash: boolean = true;
+    while (clash) {
+      clash = false;
+      for (const item of state.items) {
+        if (item.id === candidate) {
+          clash = true;
+          break;
+        }
+      }
+      if (clash) {
+        candidate = 'sug-' + name + '-' + suffix;
+        suffix++;
+      }
+    }
+    return candidate;
   }
 }

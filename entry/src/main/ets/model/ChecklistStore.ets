@@ -44,6 +44,7 @@ export class AppState {
     for (const item of this.items) {
       if (item.id === id) {
         item.done = !item.done;
+        break;
       }
     }
   }
